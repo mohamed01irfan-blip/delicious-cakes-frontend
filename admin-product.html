@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard - Delicious Cakes</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+body { background:#fff5f8; font-family:Georgia, serif; }
+.card { border-radius:15px; }
+img { border-radius:10px; }
+</style>
+</head>
+
+<body>
+
+<script>
+if (localStorage.getItem("adminAuth") !== "true") {
+    window.location.href = "admin-login.html";
+}
+</script>
+
+<div class="container mt-4">
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>🧁 Admin Dashboard</h2>
+    <button class="btn btn-danger" onclick="logout()">Logout</button>
+</div>
+
+<!-- ================= ADD CAKE ================= -->
+<div class="card p-4 shadow mb-4">
+<h4>➕ Add New Cake</h4>
+
+<input type="text" id="name" class="form-control mb-2" placeholder="Cake Name">
+<input type="number" id="price" class="form-control mb-2" placeholder="Price (₹)">
+<input type="text" id="category" class="form-control mb-2" placeholder="Category">
+<input type="text" id="image" class="form-control mb-3" placeholder="Online Image URL (https://...)">
+
+<button class="btn btn-primary w-100" onclick="addCake()">Add Cake</button>
+</div>
+
+<!-- ================= PRODUCT LIST ================= -->
+<div class="card p-4 shadow mb-4">
+<h4>🎂 All Cakes</h4>
+
+<div class="table-responsive">
+<table class="table table-bordered">
+<thead class="table-dark">
+<tr>
+<th>Image</th>
+<th>Name</th>
+<th>Price</th>
+<th>Category</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody id="cakeTable">
+<tr><td colspan="5" class="text-center">Loading cakes...</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<!-- ================= ORDER LIST ================= -->
+<div class="card p-4 shadow">
+<h4>📦 Customer Orders</h4>
+
+<div class="table-responsive">
+<table class="table table-bordered">
+<thead class="table-dark">
+<tr>
+<th>Name</th>
+<th>Phone</th>
+<th>Cake</th>
+<th>KG</th>
+<th>Advance</th>
+<th>Status</th>
+<th>Update</th>
+</tr>
+</thead>
+<tbody id="orderTable">
+<tr><td colspan="7" class="text-center">Loading orders...</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+</div>
+
+<script>
+const API = "https://delicious-cakes-backend-1.onrender.com";
+
+// ================= LOAD PRODUCTS =================
+async function loadCakes() {
+    const res = await fetch(API + "/api/products");
+    const cakes = await res.json();
+
+    const table = document.getElementById("cakeTable");
+    table.innerHTML = "";
+
+    cakes.forEach(cake => {
+
+        // 🔥 FIX IMAGE PROBLEM HERE
+        const imageUrl = cake.image;
+        table.innerHTML += `
+        <tr>
+            <td><img src="${imageUrl}" width="60"></td>
+            <td>${cake.name}</td>
+            <td>₹${cake.price}</td>
+            <td>${cake.category}</td>
+            <td>
+                <button class="btn btn-danger btn-sm"
+                    onclick="deleteCake('${cake._id}')">
+                    Delete
+                </button>
+            </td>
+        </tr>`;
+    });
+}
+
+// ================= ADD CAKE =================
+async function addCake() {
+    const name = document.getElementById("name").value.trim();
+    const price = document.getElementById("price").value.trim();
+    const category = document.getElementById("category").value.trim();
+    const image = document.getElementById("image").value.trim();
+
+    if (!name || !price || !image) {
+        alert("Name, Price & Image URL required!");
+        return;
+    }
+
+    await fetch(API + "/api/products", {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body:JSON.stringify({ name, price, category, image })
+    });
+
+    alert("Cake Added Successfully 🎉");
+
+    document.getElementById("name").value="";
+    document.getElementById("price").value="";
+    document.getElementById("category").value="";
+    document.getElementById("image").value="";
+
+    loadCakes();
+}
+
+// ================= DELETE CAKE =================
+async function deleteCake(id) {
+    if (!confirm("Delete this cake?")) return;
+
+    await fetch(API + "/api/products/" + id, {
+        method:"DELETE"
+    });
+
+    loadCakes();
+}
+
+// ================= LOAD ORDERS =================
+async function loadOrders() {
+    const res = await fetch(API + "/api/orders");
+    const orders = await res.json();
+
+    const table = document.getElementById("orderTable");
+    table.innerHTML = "";
+
+    if (orders.length === 0) {
+        table.innerHTML = `<tr><td colspan="7" class="text-center">No orders yet</td></tr>`;
+        return;
+    }
+
+    orders.forEach(order => {
+        table.innerHTML += `
+        <tr>
+            <td>${order.name}</td>
+            <td>${order.phone}</td>
+            <td>${order.cakeType}</td>
+            <td>${order.cakeKg}</td>
+            <td>₹${order.advanceAmount}</td>
+            <td>${order.orderStatus}</td>
+            <td>
+                <button class="btn btn-success btn-sm"
+                    onclick="updateStatus('${order._id}','Delivered')">
+                    Mark Delivered
+                </button>
+            </td>
+        </tr>`;
+    });
+}
+
+// ================= UPDATE ORDER STATUS =================
+async function updateStatus(id, status) {
+    await fetch(API + "/api/orders/" + id, {
+        method:"PUT",
+        headers:{ "Content-Type":"application/json" },
+        body:JSON.stringify({ orderStatus: status })
+    });
+
+    loadOrders();
+}
+
+function logout() {
+    localStorage.removeItem("adminAuth");
+    window.location.href = "admin-login.html";
+}
+
+loadCakes();
+loadOrders();
+</script>
+
+</body>
+</html>

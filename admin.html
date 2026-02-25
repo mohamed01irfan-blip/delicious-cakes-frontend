@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard - Delicious Cakes</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+body {
+    background: linear-gradient(135deg, #fff1f7, #fff8e8);
+    font-family: 'Poppins', serif;
+}
+
+.dashboard-header {
+    background: white;
+    padding: 20px;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+}
+
+.card {
+    border-radius: 20px;
+    border: none;
+}
+
+.status-pending {
+    color: #ff9800;
+    font-weight: bold;
+}
+
+.status-completed {
+    color: #16a34a;
+    font-weight: bold;
+}
+
+.table thead {
+    background: #111827;
+    color: white;
+}
+
+.btn {
+    border-radius: 30px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- 🔒 ADMIN PROTECTION -->
+<script>
+if (localStorage.getItem("adminAuth") !== "true") {
+    window.location.href = "admin-login.html";
+}
+</script>
+
+<div class="container mt-4">
+
+    <div class="dashboard-header d-flex justify-content-between align-items-center mb-4">
+        <h2>🎂 Luxury Admin Dashboard</h2>
+        <button class="btn btn-danger" onclick="logout()">Logout</button>
+    </div>
+<a href="admin-product.html" class="btn btn-primary">Manage Cakes</a>
+    <div class="card p-4 shadow">
+        <h4 class="mb-3">📦 Customer Orders</h4>
+
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Phone</th>
+                        <th>Cake</th>
+                        <th>KG</th>
+                        <th>Location</th>
+                        <th>Advance</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="ordersTable">
+                    <tr>
+                        <td colspan="8" class="text-center">Loading orders from server...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<script>
+const API = "https://delicious-cakes-backend-1.onrender.com";
+
+// 🔥 LOAD ALL ORDERS (FIXED API)
+async function loadOrders() {
+    try {
+        const res = await fetch(API + "/api/orders"); // ✅ FIXED
+        const orders = await res.json();
+
+        const table = document.getElementById("ordersTable");
+        table.innerHTML = "";
+
+        if (!orders || orders.length === 0) {
+            table.innerHTML = "<tr><td colspan='8' class='text-center'>No Orders Found</td></tr>";
+            return;
+        }
+
+        orders.reverse().forEach(order => {
+            const statusClass =
+                order.orderStatus === "Completed"
+                    ? "status-completed"
+                    : "status-pending";
+
+            table.innerHTML += `
+                <tr>
+                    <td>${order.name}</td>
+                    <td>${order.phone}</td>
+                    <td>${order.cakeType}</td>
+                    <td>${order.cakeKg} KG</td>
+                    <td>${order.location}</td>
+                    <td>₹${order.advanceAmount}</td>
+                    <td class="${statusClass}">
+                        ${order.orderStatus || "Pending"}
+                    </td>
+                    <td>
+                        <button class="btn btn-success btn-sm mb-1"
+                            onclick="updateStatus(${order._id}, 'Completed')">
+                            Complete
+                        </button>
+                        <button class="btn btn-warning btn-sm mb-1"
+                            onclick="updateStatus(${order._id}, 'Pending')">
+                            Pending
+                        </button>
+                        <button class="btn btn-danger btn-sm"
+                            onclick="deleteOrder(${order._id})">
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+            `;
+        });
+
+    } catch (error) {
+        console.error("Load Orders Error:", error);
+        document.getElementById("ordersTable").innerHTML =
+            "<tr><td colspan='8' class='text-center text-danger'>⚠️ Failed to load orders (Backend sleeping or wrong API)</td></tr>";
+    }
+}
+
+// 🗑 DELETE ORDER (YOU MUST ADD DELETE ROUTE IN BACKEND)
+async function deleteOrder(id) {
+    if (!confirm("Delete this order permanently?")) return;
+
+    try {
+        await fetch(API + "/api/orders/" + id, { // ✅ FIXED
+            method: "DELETE"
+        });
+        loadOrders();
+    } catch (error) {
+        alert("Delete failed");
+    }
+}
+
+// 🔄 UPDATE ORDER STATUS (FIXED ROUTE)
+async function updateStatus(id, status) {
+    try {
+        await fetch(API + "/api/orders/" + id, { // ✅ FIXED
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ orderStatus: status })
+        });
+
+        loadOrders();
+    } catch (error) {
+        alert("Status update failed");
+    }
+}
+
+// 🚪 LOGOUT
+function logout() {
+    localStorage.removeItem("adminAuth");
+    window.location.href = "admin-login.html";
+}
+
+// AUTO LOAD
+loadOrders();
+</script>
+
+</body>
+</html>

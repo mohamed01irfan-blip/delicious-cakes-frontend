@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Luxury Cake Order - Delicious Cakes</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+    font-family:'Poppins',sans-serif;
+    background:linear-gradient(135deg,#fff0f6,#fff8e7);
+    min-height:100vh;
+    padding:15px;
+}
+.main-container{max-width:900px;margin:auto;}
+header{
+    text-align:center;
+    padding:40px 20px;
+    background:white;
+    border-radius:25px;
+    box-shadow:0 15px 40px rgba(0,0,0,0.08);
+    margin-bottom:30px;
+}
+h1{font-size:2.5rem;color:#7c2d12;}
+.tagline{font-size:1.1rem;color:#a16207;font-style:italic;margin-top:8px;}
+.card{
+    background:white;
+    border-radius:25px;
+    padding:30px;
+    box-shadow:0 15px 35px rgba(0,0,0,0.08);
+}
+.form-control,select{
+    width:100%;
+    padding:14px;
+    border-radius:12px;
+    border:1px solid #e5e7eb;
+    margin-bottom:15px;
+    font-size:15px;
+}
+.btn-primary{
+    width:100%;
+    padding:15px;
+    border-radius:50px;
+    border:none;
+    background:linear-gradient(135deg,#d97706,#f43f5e);
+    color:white;
+    font-size:1.1rem;
+    font-weight:bold;
+    cursor:pointer;
+}
+.btn-success{
+    width:100%;
+    padding:15px;
+    border-radius:50px;
+    border:none;
+    background:#16a34a;
+    color:white;
+    font-size:1.1rem;
+    margin-top:15px;
+    cursor:pointer;
+}
+#qrSection{display:none;text-align:center;margin-top:25px;}
+#qrSection img{max-width:250px;border-radius:15px;margin-top:10px;}
+.amount-text{font-weight:bold;color:#16a34a;font-size:1.2rem;text-align:center;}
+.loading{text-align:center;font-weight:bold;color:#7c2d12;margin-bottom:10px;}
+</style>
+</head>
+
+<body>
+<div class="main-container">
+
+<header>
+    <h1>🍰 Delicious Cakes</h1>
+    <p class="tagline">Luxury Handcrafted Cakes for Every Celebration</p>
+</header>
+
+<div class="card">
+    <div id="cakeLoading" class="loading">Loading available cakes...</div>
+
+    <form id="orderForm">
+        <input type="text" id="name" class="form-control" placeholder="name" required>
+        <input type="tel" id="phone" class="form-control" placeholder="phone" required>
+        <input type="email" id="email" class="form-control" placeholder="email" required>
+        <input type="text" id="location" class="form-control" placeholder="location" required>
+
+        <label>Select Cake Type</label>
+        <select id="cakeType" required>
+            <option value="">Loading cakes...</option>
+        </select>
+
+        <label>Select Cake Size (KG)</label>
+        <select id="kg" required>
+            <option value="">Select KG</option>
+            <option value="1">1 KG - Advance ₹200</option>
+            <option value="2">2 KG - Advance ₹350</option>
+        </select>
+
+        <p id="amountText" class="amount-text"></p>
+
+        <button type="button" onclick="showQR()" class="btn-primary">
+            Pay Advance via UPI 💳
+        </button>
+    </form>
+</div>
+
+<div id="qrSection" class="card">
+    <h2 style="color:#16a34a;">Scan & Pay Advance</h2>
+    <!-- USE ONLINE QR IMAGE HERE -->
+    <img src="qr.jpeg" width="250" class="img-fluid shadow">
+    <h3 id="payAmount"></h3>
+    <button class="btn-success" onclick="confirmPayment()">
+        I Have Paid ✅ Confirm Order
+    </button>
+</div>
+
+</div>
+
+<script>
+const BACKEND_URL = "https://delicious-cakes-backend-1.onrender.com";
+
+// Load cakes
+async function loadCakes() {
+    const loading = document.getElementById("cakeLoading");
+    const cakeSelect = document.getElementById("cakeType");
+
+    try {
+        loading.innerText = "Connecting to bakery server... (First load may take 30s)";
+        const res = await fetch(`${BACKEND_URL}/api/products`);
+        const cakes = await res.json();
+
+        cakeSelect.innerHTML = '<option value="">Choose Cake</option>';
+
+        cakes.forEach(cake => {
+            const option = document.createElement("option");
+            option.value = cake.name;
+            option.textContent = `${cake.name} - ₹${cake.price}`;
+            cakeSelect.appendChild(option);
+        });
+
+        loading.style.display = "none";
+    } catch (error) {
+        loading.innerText = "⚠️ Failed to load cakes. Backend sleeping (Render cold start).";
+        console.error(error);
+    }
+}
+
+// KG price logic
+document.getElementById("kg").addEventListener("change", function () {
+    const amountText = document.getElementById("amountText");
+    if (this.value === "1") amountText.textContent = "Advance Amount: ₹200";
+    else if (this.value === "2") amountText.textContent = "Advance Amount: ₹350";
+    else amountText.textContent = "";
+});
+
+function showQR() {
+    const name = document.getElementById("name").value;
+    const phone = document.getElementById("phone").value;
+    const cake = document.getElementById("cakeType").value;
+    const kg = document.getElementById("kg").value;
+
+    if (!name || !phone || !cake || !kg) {
+        alert("Please fill all required fields!");
+        return;
+    }
+
+    const amount = kg === "1" ? 200 : 350;
+    document.getElementById("payAmount").textContent = `Pay ₹${amount} Advance`;
+    document.getElementById("qrSection").style.display = "block";
+}
+// ================= CONFIRM PAYMENT (FIXED) =================
+async function confirmPayment() {
+    const name = document.getElementById("name")?.value.trim();
+    const phone = document.getElementById("phone")?.value.trim();
+    const email = document.getElementById("email")?.value.trim();
+    const location = document.getElementById("location")?.value.trim();
+    const cakeType = document.getElementById("cakeType")?.value;
+    const cakeKg = document.getElementById("kg")?.value;
+
+    // 🔥 DEBUG (VERY IMPORTANT)
+    console.log("Sending Order:", {
+        name, phone, cakeType, cakeKg, location
+    });
+
+    // Strict validation (matches backend)
+    if (!name || !phone || !cakeType) {
+        alert("❌ Name, Phone and Cake Type are required!");
+        return;
+    }
+
+    const advanceAmount = cakeKg === "1" ? 200 : 350;
+
+    const orderData = {
+        name,
+        phone,
+        email,
+        location,
+        cakeType,
+        cakeKg,
+        advanceAmount
+    };
+
+    try {
+        const res = await fetch(`${BACKEND_URL}/api/orders`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(orderData)
+        });
+
+        const data = await res.json();
+        console.log("Server Response:", data);
+
+        if (res.ok) {
+            alert("🎉 Order Placed Successfully!");
+            document.getElementById("orderForm").reset();
+            document.getElementById("qrSection").style.display = "none";
+            document.getElementById("amountText").textContent = "";
+        } else {
+            alert("❌ " + (data.message || "Backend rejected the order"));
+        }
+
+    } catch (err) {
+        console.error("Fetch Error:", err);
+        alert("❌ Server not reachable or backend sleeping (Render)");
+    }
+}
+loadCakes();
+</script>
+</body>
+</html>
